@@ -1,0 +1,284 @@
+/* Xmarks — X-native chrome (light + dark)
+   Mount is position:fixed; never participates in X's header flex. */
+
+.xmarks-mount {
+  position: fixed;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  pointer-events: none; /* container ignores hits; button re-enables */
+}
+
+.xmarks-mount[hidden] {
+  display: none !important;
+}
+
+.xmarks-mount .xmarks-btn {
+  pointer-events: auto;
+}
+
+/* Outline pill — same language as X secondary buttons */
+.xmarks-btn {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 12px 0 14px;
+  border-radius: 9999px;
+  border: 1px solid rgb(207, 217, 222);
+  color: rgb(15, 20, 25);
+  font-family: TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color .2s;
+}
+
+.xmarks-btn:hover {
+  background-color: rgba(15, 20, 25, .1);
+}
+
+.xmarks-btn:active {
+  background-color: rgba(15, 20, 25, .2);
+}
+
+.xmarks-btn svg {
+  display: block;
+  flex-shrink: 0;
+}
+
+/* Dark surfaces (X black / dim) */
+@media (prefers-color-scheme: dark) {
+  .xmarks-btn {
+    border-color: rgb(83, 100, 113);
+    color: rgb(239, 243, 244);
+  }
+  .xmarks-btn:hover { background-color: rgba(239, 243, 244, .1); }
+  .xmarks-btn:active { background-color: rgba(239, 243, 244, .2); }
+}
+
+html[data-color-mode="dark"] .xmarks-btn,
+html.dark .xmarks-btn {
+  border-color: rgb(83, 100, 113);
+  color: rgb(239, 243, 244);
+}
+html[data-color-mode="dark"] .xmarks-btn:hover,
+html.dark .xmarks-btn:hover {
+  background-color: rgba(239, 243, 244, .1);
+}
+
+/* ——— Popover ——— */
+.xmarks-panel {
+  position: fixed;
+  z-index: 2147483646;
+  width: 276px;
+  padding: 16px;
+  border-radius: 16px;
+  background: #fff;
+  color: rgb(15, 20, 25);
+  border: 1px solid rgb(239, 243, 244);
+  box-shadow:
+    rgba(101, 119, 134, .2) 0 0 15px,
+    rgba(101, 119, 134, .15) 0 0 3px 1px;
+  font-family: TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  box-sizing: border-box;
+}
+
+@media (prefers-color-scheme: dark) {
+  .xmarks-panel {
+    background: rgb(22, 24, 28);
+    color: rgb(231, 233, 234);
+    border-color: rgb(47, 51, 54);
+    box-shadow:
+      rgba(255, 255, 255, .2) 0 0 15px,
+      rgba(255, 255, 255, .15) 0 0 3px 1px;
+  }
+}
+
+html[data-color-mode="dark"] .xmarks-panel,
+html.dark .xmarks-panel {
+  background: rgb(22, 24, 28);
+  color: rgb(231, 233, 234);
+  border-color: rgb(47, 51, 54);
+  box-shadow:
+    rgba(255, 255, 255, .2) 0 0 15px,
+    rgba(255, 255, 255, .15) 0 0 3px 1px;
+}
+
+.xmarks-panel-title {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -.02em;
+  line-height: 24px;
+}
+
+.xmarks-panel-sub {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 16px;
+  color: rgb(83, 100, 113);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xmarks-panel-sub strong {
+  font-weight: 700;
+  color: inherit;
+}
+
+@media (prefers-color-scheme: dark) {
+  .xmarks-panel-sub { color: rgb(113, 118, 123); }
+}
+html[data-color-mode="dark"] .xmarks-panel-sub,
+html.dark .xmarks-panel-sub {
+  color: rgb(113, 118, 123);
+}
+
+.xmarks-field { margin: 14px 0 12px; }
+
+.xmarks-label {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.xmarks-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  height: 36px;
+  border-radius: 9999px;
+  border: 1px solid rgb(207, 217, 222);
+  overflow: hidden;
+}
+
+@media (prefers-color-scheme: dark) {
+  .xmarks-seg { border-color: rgb(83, 100, 113); }
+}
+html[data-color-mode="dark"] .xmarks-seg,
+html.dark .xmarks-seg {
+  border-color: rgb(83, 100, 113);
+}
+
+.xmarks-seg-btn {
+  all: unset;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  color: inherit;
+}
+
+.xmarks-seg-btn.is-on {
+  background: rgb(15, 20, 25);
+  color: #fff;
+}
+
+@media (prefers-color-scheme: dark) {
+  .xmarks-seg-btn.is-on {
+    background: rgb(239, 243, 244);
+    color: rgb(15, 20, 25);
+  }
+}
+html[data-color-mode="dark"] .xmarks-seg-btn.is-on,
+html.dark .xmarks-seg-btn.is-on {
+  background: rgb(239, 243, 244);
+  color: rgb(15, 20, 25);
+}
+
+.xmarks-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+  line-height: 20px;
+  cursor: pointer;
+  margin: 0 0 14px;
+  user-select: none;
+}
+
+.xmarks-check input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: rgb(29, 155, 240);
+  cursor: pointer;
+}
+
+.xmarks-progress { margin: 0 0 12px; }
+
+.xmarks-progress-bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(239, 243, 244);
+  overflow: hidden;
+}
+
+@media (prefers-color-scheme: dark) {
+  .xmarks-progress-bar { background: rgb(47, 51, 54); }
+}
+html[data-color-mode="dark"] .xmarks-progress-bar,
+html.dark .xmarks-progress-bar {
+  background: rgb(47, 51, 54);
+}
+
+.xmarks-progress-bar i {
+  display: block;
+  height: 100%;
+  width: 0;
+  background: rgb(29, 155, 240);
+  transition: width .2s ease;
+}
+
+.xmarks-progress-text {
+  margin-top: 6px;
+  font-size: 13px;
+  color: rgb(83, 100, 113);
+  font-variant-numeric: tabular-nums;
+}
+
+.xmarks-error {
+  margin: 0 0 12px;
+  padding: 12px;
+  border-radius: 12px;
+  background: rgba(244, 33, 46, .1);
+  color: rgb(244, 33, 46);
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.xmarks-primary {
+  all: unset;
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 44px;
+  border-radius: 9999px;
+  background: rgb(15, 20, 25);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.xmarks-primary:hover:not(:disabled) { opacity: .9; }
+.xmarks-primary:disabled { opacity: .5; cursor: default; }
+
+@media (prefers-color-scheme: dark) {
+  .xmarks-primary {
+    background: rgb(239, 243, 244);
+    color: rgb(15, 20, 25);
+  }
+}
+html[data-color-mode="dark"] .xmarks-primary,
+html.dark .xmarks-primary {
+  background: rgb(239, 243, 244);
+  color: rgb(15, 20, 25);
+}
