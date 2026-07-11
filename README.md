@@ -1,31 +1,44 @@
 # Xmarks
 
-Export X bookmarks from the **current page** — all bookmarks, or just one folder.
+Free X (Twitter) bookmarks exporter.
 
-Free · local · no account · no 20-item limit.
+Export from the **page you’re on** — the whole library, or just one folder.  
+No account · no paywall · no 20-item limit · 100% local.
 
-## Install
+**Repo:** https://github.com/asashiki/xmarks
 
-1. `chrome://extensions` → Developer mode → **Load unpacked**
-2. Select this `xmarks` folder
-3. Open [x.com/i/bookmarks](https://x.com/i/bookmarks) (must be logged in)
+## Install (Chrome / Edge / Brave / Arc)
+
+1. Download: [Code → Download ZIP](https://github.com/asashiki/xmarks/archive/refs/heads/master.zip) and unzip  
+   (or `git clone https://github.com/asashiki/xmarks.git`)
+2. Open `chrome://extensions` (or `edge://extensions`)
+3. Enable **Developer mode**
+4. **Load unpacked** → select the `xmarks` folder
+5. Open [x.com/i/bookmarks](https://x.com/i/bookmarks) while logged in
 
 ## Use
 
-| Page | What gets exported |
-|------|--------------------|
+| Page | Exports |
+|------|---------|
 | `x.com/i/bookmarks` | All bookmarks |
 | `x.com/i/bookmarks/<folderId>` | **Only that folder** |
 
-A **Download** control appears next to the title (same place as other bookmark tools).  
-Click → pick JSON/CSV → optional media → **Download**. No separate tab, no logs.
+A **Download** pill sits beside the title (does not push X’s layout).  
+Click → JSON / CSV → optional media → Download.
+
+## Privacy
+
+- No servers, no analytics, no login for the extension
+- Uses your existing X session in the browser
+- Open source — audit it yourself
 
 ## Notes
 
-- Uses X’s web session (GraphQL). Stay logged in.
-- First run: open the folder once so query IDs can be captured.
-- Everything stays on your machine.
+- First time in a folder: scroll once so X loads data, then export
+- Be gentle with rate limits if you have huge libraries
+- Excel users: open the CSV in Excel / Sheets
 
 ## License
 
 MIT
+
