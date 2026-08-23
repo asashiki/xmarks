@@ -1,11 +1,11 @@
 # Xmarks
+<img width="1090" height="647" alt="image" src="https://github.com/user-attachments/assets/9dd0a35d-3408-4342-934b-d3fad6a35681" />
+<img width="1256" height="633" alt="image" src="https://github.com/user-attachments/assets/1c55ab5b-dd4e-4f13-83db-12f7958d58f1" />
 
 Free X (Twitter) bookmarks exporter.
 
 Export from the **page you’re on** — the whole library, or just one folder.  
 No account · no paywall · no 20-item limit · 100% local.
-
-**Repo:** https://github.com/asashiki/xmarks
 
 ## Install (Chrome / Edge / Brave / Arc)
 
