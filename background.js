@@ -3,7 +3,7 @@
  */
 
 const GRAPHQL_PATTERN =
-  /\/graphql\/([^/]+)\/(Bookmarks|BookmarkFoldersSlice|BookmarkFolderTimeline)\b/;
+  /\/graphql\/([^/]+)\/(Bookmarks|BookmarkFoldersSlice|BookmarkFolderTimeline|Likes)\b/;
 
 const CAPTURE_HEADERS = [
   'authorization',
@@ -72,6 +72,6 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
 chrome.action.onClicked.addListener(async (tab) => {
   const url = tab?.url || '';
-  if (/x\.com\/i\/bookmarks|twitter\.com\/i\/bookmarks/.test(url)) return;
-  await chrome.tabs.create({ url: 'https://x.com/i/bookmarks' });
+  if (/x\.com\/i\/(bookmarks|history)|twitter\.com\/i\/(bookmarks|history)/.test(url)) return;
+  await chrome.tabs.create({ url: 'https://x.com/i/history' });
 });

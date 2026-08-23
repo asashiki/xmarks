@@ -33,18 +33,32 @@
   }
 
   function getTitleInfo() {
-    const h2 = document.querySelector(
-      '[data-testid="primaryColumn"] h2[role="heading"], main[role="main"] h2[role="heading"]'
-    );
-    if (!h2) return null;
+    const root =
+      document.querySelector('[data-testid="primaryColumn"]') ||
+      document.querySelector('main[role="main"]');
+    if (!root) return null;
+    const heading = root.querySelector('h2[role="heading"], [role="heading"]');
+    if (!heading) return null;
     const text =
-      [...h2.querySelectorAll('span')]
+      [...heading.querySelectorAll('span')]
         .map((s) => s.textContent?.trim())
         .filter((t) => t && t.length < 80)
         .pop() ||
-      h2.textContent?.trim() ||
-      'Bookmarks';
-    return { h2, text };
+      heading.textContent?.trim() ||
+      '';
+    return { h2: heading, text };
+  }
+
+  function isGenericTitle(text) {
+    return /^(history|历史|履歴|紀錄|纪录|bookmarks|书签|書籤|ブックマーク|likes|喜欢|喜歡|いいね)$/i.test(
+      String(text || '').trim()
+    );
+  }
+
+  function defaultLabel(ctx) {
+    if (ctx?.kind === 'likes') return 'Likes';
+    if (ctx?.kind === 'folder') return 'Folder';
+    return 'Bookmarks';
   }
 
   function ensureChrome() {
@@ -129,14 +143,10 @@
 
   function applyFilter() {
     const mode = isBookmarksRoute() ? state.filter : 'all';
-    document.querySelectorAll('[data-testid="cellInnerDiv"]').forEach((cell) => {
-      const article = cell.querySelector('article[data-testid="tweet"]');
-      if (!article) {
-        cell.classList.remove('xmarks-hide');
-        return;
-      }
+    document.querySelectorAll('article[data-testid="tweet"]').forEach((article) => {
       const kind = classifyTweet(article);
       article.dataset.xmarksKind = kind;
+      const cell = article.closest('[data-testid="cellInnerDiv"]') || article;
       cell.classList.toggle('xmarks-hide', mode !== 'all' && kind !== mode);
     });
   }
@@ -146,8 +156,10 @@
   }
 
   /**
-   * Sit the pill just to the right of the title, same vertical center.
+   * Sit the chrome on the History header row.
    * Pure fixed positioning — zero impact on X's header flow.
+   * The 2026 History hub dropped the old Bookmarks h2, so this
+   * also pins to the column / viewport if no heading is found.
    */
   function positionButton() {
     if (!isBookmarksRoute()) {
@@ -155,14 +167,11 @@
       return;
     }
 
+    const ctx = pageContext();
     const info = getTitleInfo();
-    if (!info) {
-      hideMount();
-      return;
-    }
-
-    pinnedH2 = info.h2;
-    state.label = info.text;
+    pinnedH2 = info?.h2 || null;
+    state.label =
+      info?.text && !isGenericTitle(info.text) ? info.text : defaultLabel(ctx);
 
     const scope = document.getElementById('xmarks-scope');
     if (scope) scope.textContent = state.label;
@@ -171,27 +180,30 @@
     const mount = document.getElementById('xmarks-mount');
     if (!mount || !btn) return;
 
-    const r = info.h2.getBoundingClientRect();
-    // Title off-screen or not laid out yet
-    if (r.width < 4 || r.height < 4 || r.bottom < 0) {
-      hideMount();
+    const col =
+      document.querySelector('[data-testid="primaryColumn"]') ||
+      document.querySelector('main[role="main"]');
+    const cr = col?.getBoundingClientRect();
+    const hr = info?.h2?.getBoundingClientRect();
+    const headingOk = hr && hr.width >= 4 && hr.height >= 4 && hr.bottom > 0;
+    const box = headingOk ? hr : cr;
+    if (!box || box.width < 4) {
+      // Last resort: keep it on screen so a layout change can't hide us.
+      mount.hidden = false;
+      mount.style.top = '12px';
+      mount.style.right = '12px';
+      mount.style.left = 'auto';
       return;
     }
 
-    const gap = 10;
     const btnH = 32;
-    const top = r.top + (r.height - btnH) / 2;
-    const col = document.querySelector('[data-testid="primaryColumn"]');
-    const cr = col?.getBoundingClientRect();
     const mountW = mount.offsetWidth || 280;
-    let left = r.right + gap;
-    if (cr) {
-      const hugRight = cr.right - mountW - 12;
-      if (hugRight >= r.right + gap) left = hugRight;
-      else left = Math.max(cr.left + 8, hugRight);
-    }
+    const top = headingOk ? hr.top + (hr.height - btnH) / 2 : box.top + 10;
+    const hugRight = (cr || box).right - mountW - 12;
+    const left = Math.max((cr || box).left + 8, hugRight);
 
     mount.hidden = false;
+    mount.style.right = 'auto';
     mount.style.top = `${Math.round(top)}px`;
     mount.style.left = `${Math.round(left)}px`;
   }
@@ -223,7 +235,8 @@
     if (!ctx) return;
 
     const info = getTitleInfo();
-    if (info) state.label = info.text;
+    if (info?.text && !isGenericTitle(info.text)) state.label = info.text;
+    else state.label = defaultLabel(ctx);
 
     const panel = document.createElement('div');
     panel.id = 'xmarks-panel';
@@ -231,9 +244,12 @@
     panel.setAttribute('role', 'dialog');
 
     const isFolder = ctx.kind === 'folder';
+    const isLikes = ctx.kind === 'likes';
     const sub = isFolder
       ? `Only this folder · <strong id="xmarks-scope">${esc(state.label)}</strong>`
-      : `All bookmarks`;
+      : isLikes
+        ? `Liked posts`
+        : `All bookmarks`;
 
     panel.innerHTML = `
       <div class="xmarks-panel-head">
@@ -346,6 +362,7 @@
     try {
       const bookmarks = await fetchBookmarks({
         folderId: ctx.folderId,
+        kind: ctx.kind,
         signal: stopSignal,
         onProgress: (n) => {
           progressText.textContent = String(n);
