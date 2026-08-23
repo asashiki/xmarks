@@ -30,16 +30,17 @@ X moved Bookmarks into **History** (历史). The left tab is bookmarks, the righ
 A **Download** pill sits beside the title (does not push X’s layout).  
 Click → JSON / CSV → optional media → Download.
 
-**All / Photo / Video / Text** sits next to it. It only changes what’s visible on the page:
+A **Hide** pill sits next to it. Each item is optional and they stack — check what you don’t want to see:
 
-| Switch | Shows |
-|--------|--------|
-| All | Everything (default) |
-| Photo | Tweets with still images |
-| Video | Tweets with video or GIF |
-| Text | Text-only tweets |
+| Hide | Removes |
+|------|---------|
+| Reposts | Reposted / 转发 posts |
+| Photos | Still images |
+| Videos | Video posts |
+| GIFs | GIF posts (separate from video) |
+| Text | Text-only posts |
 
-Export still saves the whole folder, not just the filtered view. The last switch is remembered.
+Want only photos? Hide Reposts, Videos, GIFs, and Text. Export still saves everything. The checks are remembered.
 
 ## Privacy
 

@@ -14,48 +14,24 @@
   display: none !important;
 }
 
-.xmarks-mount .xmarks-btn,
-.xmarks-mount .xmarks-filter {
+.xmarks-mount .xmarks-btn {
   pointer-events: auto;
-}
-
-/* All / Photo / Video / Text — same pill language as Download */
-.xmarks-filter {
-  display: flex;
-  height: 32px;
-  border-radius: 9999px;
-  border: 1px solid rgb(207, 217, 222);
-  overflow: hidden;
-}
-
-.xmarks-filter-btn {
-  all: unset;
-  box-sizing: border-box;
-  display: grid;
-  place-items: center;
-  height: 32px;
-  padding: 0 10px;
-  font-family: TwitterChirp, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-  font-size: 13px;
-  font-weight: 700;
-  line-height: 1;
-  cursor: pointer;
-  user-select: none;
-  color: rgb(15, 20, 25);
-  white-space: nowrap;
-}
-
-.xmarks-filter-btn:hover:not(.is-on) {
-  background-color: rgba(15, 20, 25, .1);
-}
-
-.xmarks-filter-btn.is-on {
-  background: rgb(15, 20, 25);
-  color: #fff;
 }
 
 .xmarks-hide {
   display: none !important;
+}
+
+.xmarks-hide-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin-top: 14px;
+}
+
+.xmarks-hide-list .xmarks-check {
+  margin: 0;
+  padding: 8px 0;
 }
 
 /* Outline pill — same language as X secondary buttons */
@@ -88,6 +64,12 @@
   background-color: rgba(15, 20, 25, .2);
 }
 
+.xmarks-btn.is-on {
+  background: rgb(15, 20, 25);
+  color: #fff;
+  border-color: rgb(15, 20, 25);
+}
+
 .xmarks-btn svg {
   display: block;
   flex-shrink: 0;
@@ -101,14 +83,10 @@
   }
   .xmarks-btn:hover { background-color: rgba(239, 243, 244, .1); }
   .xmarks-btn:active { background-color: rgba(239, 243, 244, .2); }
-  .xmarks-filter { border-color: rgb(83, 100, 113); }
-  .xmarks-filter-btn { color: rgb(239, 243, 244); }
-  .xmarks-filter-btn:hover:not(.is-on) {
-    background-color: rgba(239, 243, 244, .1);
-  }
-  .xmarks-filter-btn.is-on {
+  .xmarks-btn.is-on {
     background: rgb(239, 243, 244);
     color: rgb(15, 20, 25);
+    border-color: rgb(239, 243, 244);
   }
 }
 
@@ -121,22 +99,11 @@ html[data-color-mode="dark"] .xmarks-btn:hover,
 html.dark .xmarks-btn:hover {
   background-color: rgba(239, 243, 244, .1);
 }
-html[data-color-mode="dark"] .xmarks-filter,
-html.dark .xmarks-filter {
-  border-color: rgb(83, 100, 113);
-}
-html[data-color-mode="dark"] .xmarks-filter-btn,
-html.dark .xmarks-filter-btn {
-  color: rgb(239, 243, 244);
-}
-html[data-color-mode="dark"] .xmarks-filter-btn:hover:not(.is-on),
-html.dark .xmarks-filter-btn:hover:not(.is-on) {
-  background-color: rgba(239, 243, 244, .1);
-}
-html[data-color-mode="dark"] .xmarks-filter-btn.is-on,
-html.dark .xmarks-filter-btn.is-on {
+html[data-color-mode="dark"] .xmarks-btn.is-on,
+html.dark .xmarks-btn.is-on {
   background: rgb(239, 243, 244);
   color: rgb(15, 20, 25);
+  border-color: rgb(239, 243, 244);
 }
 
 /* ——— Popover ——— */

@@ -18,13 +18,20 @@
     format: 'json',
     media: false,
     label: 'Bookmarks',
-    filter: 'all',
+    hide: {
+      repost: false,
+      photo: false,
+      video: false,
+      gif: false,
+      text: false,
+    },
   };
 
-  const FILTERS = [
-    ['all', 'All'],
-    ['photo', 'Photo'],
-    ['video', 'Video'],
+  const HIDE_ITEMS = [
+    ['repost', 'Reposts'],
+    ['photo', 'Photos'],
+    ['video', 'Videos'],
+    ['gif', 'GIFs'],
     ['text', 'Text'],
   ];
 
@@ -69,26 +76,18 @@
     mount.id = 'xmarks-mount';
     mount.className = 'xmarks-mount';
 
-    const filter = document.createElement('div');
-    filter.className = 'xmarks-filter';
-    filter.setAttribute('role', 'radiogroup');
-    filter.setAttribute('aria-label', 'Show');
-    for (const [id, label] of FILTERS) {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'xmarks-filter-btn' + (state.filter === id ? ' is-on' : '');
-      b.dataset.filter = id;
-      b.setAttribute('role', 'radio');
-      b.setAttribute('aria-checked', state.filter === id ? 'true' : 'false');
-      b.textContent = label;
-      b.addEventListener('click', (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        setFilter(id);
-      });
-      filter.appendChild(b);
-    }
-    mount.appendChild(filter);
+    const hideBtn = document.createElement('button');
+    hideBtn.id = 'xmarks-hide-btn';
+    hideBtn.type = 'button';
+    hideBtn.className = 'xmarks-btn';
+    hideBtn.setAttribute('aria-haspopup', 'true');
+    hideBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      document.getElementById('xmarks-panel')?._cleanup?.();
+      toggleHidePanel(hideBtn);
+    });
+    mount.appendChild(hideBtn);
 
     const btn = document.createElement('button');
     btn.id = 'xmarks-btn';
@@ -107,48 +106,161 @@
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      document.getElementById('xmarks-hide-panel')?._cleanup?.();
       togglePanel(btn);
     });
 
+    syncHideButton();
     return btn;
   }
 
-  function setFilter(id) {
-    if (!FILTERS.some(([key]) => key === id)) return;
-    state.filter = id;
-    chrome.storage.local.set({ xmarks_filter: id });
-    syncFilterButtons();
-    applyFilter();
+  function hideCount() {
+    return HIDE_ITEMS.reduce((n, [id]) => n + (state.hide[id] ? 1 : 0), 0);
   }
 
-  function syncFilterButtons() {
-    document.querySelectorAll('.xmarks-filter-btn').forEach((b) => {
-      const on = b.dataset.filter === state.filter;
-      b.classList.toggle('is-on', on);
-      b.setAttribute('aria-checked', on ? 'true' : 'false');
-    });
+  function persistHide() {
+    chrome.storage.local.set({ xmarks_hide: { ...state.hide } });
   }
 
-  function classifyTweet(article) {
-    if (
-      article.querySelector(
-        '[data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="previewInterstitial"], video'
-      )
-    ) {
-      return 'video';
+  function syncHideButton() {
+    const b = document.getElementById('xmarks-hide-btn');
+    if (!b) return;
+    const n = hideCount();
+    b.textContent = n ? `Hide · ${n}` : 'Hide';
+    b.classList.toggle('is-on', n > 0);
+    b.setAttribute('aria-expanded', document.getElementById('xmarks-hide-panel') ? 'true' : 'false');
+    b.setAttribute('aria-label', n ? `Hide ${n} kinds` : 'Hide');
+  }
+
+  function isRepostLabel(text) {
+    const t = String(text || '');
+    if (/(liked|likes|喜欢|喜歡|いいね)/i.test(t)) return false;
+    return /(reposted|retweeted|转帖|转发|轉發|轉帖|リポスト|리포스트)/i.test(t);
+  }
+
+  function isGif(article) {
+    const roots = article.querySelectorAll(
+      '[data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="previewInterstitial"]'
+    );
+    for (const root of roots) {
+      if (root.querySelector('[aria-label="GIF"], [aria-label="Gif"]')) return true;
+      const aria = root.getAttribute('aria-label') || '';
+      if (/(^|[\s([])GIF([\s)\]]|$)/i.test(aria)) return true;
+      for (const el of root.querySelectorAll('span, div')) {
+        if (el.childNodes.length === 1 && el.childNodes[0].nodeType === 3 && el.textContent.trim() === 'GIF') {
+          return true;
+        }
+      }
     }
-    if (article.querySelector('[data-testid="tweetPhoto"]')) return 'photo';
-    return 'text';
+    return false;
+  }
+
+  function tweetFlags(article) {
+    const gif = isGif(article);
+    const hasPlayer = !gif && !!article.querySelector(
+      '[data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="previewInterstitial"], video'
+    );
+    const photo = !gif && !hasPlayer && !!article.querySelector('[data-testid="tweetPhoto"]');
+    const root = article.closest('[data-testid="cellInnerDiv"]') || article;
+    const repost = [...root.querySelectorAll('[data-testid="socialContext"]')].some((n) =>
+      isRepostLabel(n.textContent)
+    );
+    return {
+      gif,
+      video: hasPlayer,
+      photo,
+      text: !gif && !hasPlayer && !photo,
+      repost,
+    };
+  }
+
+  function shouldHide(flags) {
+    for (const [id] of HIDE_ITEMS) {
+      if (state.hide[id] && flags[id]) return true;
+    }
+    return false;
   }
 
   function applyFilter() {
-    const mode = isBookmarksRoute() ? state.filter : 'all';
+    const active = isBookmarksRoute();
     document.querySelectorAll('article[data-testid="tweet"]').forEach((article) => {
-      const kind = classifyTweet(article);
-      article.dataset.xmarksKind = kind;
+      const flags = tweetFlags(article);
       const cell = article.closest('[data-testid="cellInnerDiv"]') || article;
-      cell.classList.toggle('xmarks-hide', mode !== 'all' && kind !== mode);
+      cell.classList.toggle('xmarks-hide', active && shouldHide(flags));
     });
+  }
+
+  function toggleHidePanel(anchor) {
+    const existing = document.getElementById('xmarks-hide-panel');
+    if (existing) {
+      existing._cleanup?.();
+      return;
+    }
+    openHidePanel(anchor);
+  }
+
+  function openHidePanel(anchor) {
+    const panel = document.createElement('div');
+    panel.id = 'xmarks-hide-panel';
+    panel.className = 'xmarks-panel';
+    panel.setAttribute('role', 'dialog');
+    panel.innerHTML = `
+      <div class="xmarks-panel-head">
+        <div class="xmarks-panel-title">Hide</div>
+        <div class="xmarks-panel-sub">Only the page. Export still saves everything.</div>
+      </div>
+      <div class="xmarks-hide-list">
+        ${HIDE_ITEMS.map(
+          ([id, label]) => `
+          <label class="xmarks-check">
+            <input type="checkbox" data-hide="${id}" ${state.hide[id] ? 'checked' : ''} />
+            <span>${label}</span>
+          </label>`
+        ).join('')}
+      </div>
+    `;
+    document.documentElement.appendChild(panel);
+    positionPanel(panel, anchor);
+
+    panel.querySelectorAll('[data-hide]').forEach((input) => {
+      input.addEventListener('change', () => {
+        const id = input.dataset.hide;
+        if (!HIDE_ITEMS.some(([key]) => key === id)) return;
+        state.hide[id] = input.checked;
+        persistHide();
+        syncHideButton();
+        applyFilter();
+      });
+    });
+
+    const onDoc = (ev) => {
+      if (panel.contains(ev.target) || anchor.contains(ev.target)) return;
+      cleanup();
+    };
+    const onKey = (ev) => {
+      if (ev.key === 'Escape') cleanup();
+    };
+    const reposition = () => {
+      positionButton();
+      positionPanel(panel, anchor);
+    };
+
+    function cleanup() {
+      document.removeEventListener('mousedown', onDoc, true);
+      document.removeEventListener('keydown', onKey, true);
+      window.removeEventListener('scroll', reposition, true);
+      window.removeEventListener('resize', reposition);
+      panel.remove();
+      syncHideButton();
+    }
+
+    panel._cleanup = cleanup;
+    document.addEventListener('mousedown', onDoc, true);
+    document.addEventListener('keydown', onKey, true);
+    window.addEventListener('scroll', reposition, true);
+    window.addEventListener('resize', reposition);
+    syncHideButton();
+    requestAnimationFrame(reposition);
   }
 
   function clearFilter() {
@@ -216,6 +328,8 @@
   function teardown() {
     document.getElementById('xmarks-panel')?._cleanup?.();
     document.getElementById('xmarks-panel')?.remove();
+    document.getElementById('xmarks-hide-panel')?._cleanup?.();
+    document.getElementById('xmarks-hide-panel')?.remove();
     document.getElementById('xmarks-mount')?.remove();
     clearFilter();
     pinnedH2 = null;
@@ -329,12 +443,13 @@
   function positionPanel(panel, anchor) {
     if (!anchor?.isConnected) return;
     const r = anchor.getBoundingClientRect();
-    const pw = 280;
+    const pw = panel.offsetWidth || 276;
+    const ph = panel.offsetHeight || 260;
     let top = r.bottom + 8;
     let left = r.left;
     if (left + pw > innerWidth - 12) left = innerWidth - pw - 12;
     if (left < 12) left = 12;
-    if (top + 260 > innerHeight - 8) top = Math.max(8, r.top - 260);
+    if (top + ph > innerHeight - 8) top = Math.max(8, r.top - ph);
     panel.style.top = `${Math.round(top)}px`;
     panel.style.left = `${Math.round(left)}px`;
   }
@@ -432,12 +547,20 @@
   const twid = document.cookie.match(/twid=u%3D(\d+)/);
   if (twid) chrome.storage.local.set({ xmarks_user_id: twid[1] });
 
-  chrome.storage.local.get('xmarks_filter', (r) => {
-    if (FILTERS.some(([id]) => id === r.xmarks_filter)) {
-      state.filter = r.xmarks_filter;
-      syncFilterButtons();
-      applyFilter();
+  chrome.storage.local.get(['xmarks_hide', 'xmarks_filter'], (r) => {
+    if (r.xmarks_hide && typeof r.xmarks_hide === 'object') {
+      for (const [id] of HIDE_ITEMS) {
+        if (typeof r.xmarks_hide[id] === 'boolean') state.hide[id] = r.xmarks_hide[id];
+      }
+    } else if (r.xmarks_filter === 'photo') {
+      state.hide = { repost: false, photo: false, video: true, gif: true, text: true };
+    } else if (r.xmarks_filter === 'video') {
+      state.hide = { repost: false, photo: true, video: false, gif: false, text: true };
+    } else if (r.xmarks_filter === 'text') {
+      state.hide = { repost: false, photo: true, video: true, gif: true, text: false };
     }
+    syncHideButton();
+    applyFilter();
   });
 
   function syncTheme() {
