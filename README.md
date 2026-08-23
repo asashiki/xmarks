@@ -40,9 +40,11 @@ Click → JSON / CSV → optional media → Download.
 | GIFs | GIF posts (separate from video) |
 | Text | Standalone text — quotes are a different checkbox |
 
-Want only photos? Hide Quotes, Videos, GIFs, and Text. Export still saves everything. The checks are remembered.
+Want only photos? Hide Quotes, Videos, GIFs, and Text. **Download follows Hide** — JSON / CSV / media still apply, but only to posts that are not hidden. The checks are remembered.
 
-On History the header search icon is hidden. Hide / Download sit in the header action row, to the right of X’s own buttons — they do not cover them. Home only shows Hide.
+On History the header search icon is hidden. Hide / Download sit in that header row.
+
+Home only shows Hide. X’s Home AppBar right slot is the timeline-settings control (For you / Following), not a tool slot, so Hide is not inserted there. It sits as a small dock just under the Home tabs, on the right edge of the tweet column.
 
 ## Privacy
 

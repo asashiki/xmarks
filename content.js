@@ -5,7 +5,7 @@
  */
 
 (async function Xmarks() {
-  const { pageContext, fetchBookmarks, downloadData, downloadMedia } = await import(
+  const { pageContext, fetchBookmarks, downloadData, downloadMedia, flagsFromBookmark } = await import(
     chrome.runtime.getURL('lib/core.js')
   );
 
@@ -237,7 +237,7 @@
     panel.innerHTML = `
       <div class="xmarks-panel-head">
         <div class="xmarks-panel-title">Hide</div>
-        <div class="xmarks-panel-sub">Quotes are posts that cite another post. Export still saves everything.</div>
+        <div class="xmarks-panel-sub">Download keeps whatever is not hidden. JSON / CSV / media still apply.</div>
       </div>
       <div class="xmarks-hide-list">
         ${HIDE_ITEMS.map(
@@ -314,13 +314,7 @@
 
   function headerActionSlot() {
     const heading = getTitleInfo()?.h2;
-    const row = headingActionRow(heading);
-    if (!row) return null;
-    const kids = [...row.children];
-    const headingKid = kids.find((k) => heading && k.contains(heading));
-    const others = kids.filter((k) => k !== headingKid && k.id !== 'xmarks-mount');
-    const action = [...others].reverse().find((k) => k.querySelector('button, a, svg'));
-    return action || row;
+    return headingActionRow(heading);
   }
 
   function hideNativeSearch() {
@@ -376,8 +370,18 @@
     const mount = document.getElementById('xmarks-mount');
     if (!mount || !btn) return;
     syncDownloadButton();
-    hideNativeSearch();
 
+    if (isExportRoute()) {
+      hideNativeSearch();
+      placeHistoryHeader(mount);
+      return;
+    }
+
+    unhideNativeSearch();
+    placeHomeDock(mount);
+  }
+
+  function placeHistoryHeader(mount) {
     const slot = headerActionSlot();
     if (slot) {
       mount.classList.add('is-inline');
@@ -394,7 +398,7 @@
       document.querySelector('[data-testid="primaryColumn"]') ||
       document.querySelector('main[role="main"]');
     const cr = col?.getBoundingClientRect();
-    const heading = info?.h2;
+    const heading = getTitleInfo()?.h2;
     const row = headingActionRow(heading);
     const natives = [...(row || col || document).querySelectorAll('button, a, div[role="button"]')].filter(
       (el) => !el.closest('#xmarks-mount') && el.getBoundingClientRect().height > 8
@@ -424,6 +428,36 @@
     mount.style.right = 'auto';
     mount.style.top = `${Math.round(top)}px`;
     mount.style.left = `${left}px`;
+  }
+
+  function placeHomeDock(mount) {
+    const col = document.querySelector('[data-testid="primaryColumn"]');
+    const cr = col?.getBoundingClientRect();
+    if (!col || !cr || cr.width < 4) {
+      mount.hidden = true;
+      return;
+    }
+
+    let below = cr.top;
+    const tablist = col.querySelector('[role="tablist"]');
+    const heading = col.querySelector('h2[role="heading"]');
+    const sticky = col.firstElementChild;
+    for (const el of [sticky, tablist, heading]) {
+      if (!el) continue;
+      const r = el.getBoundingClientRect();
+      if (r.height > 0 && r.height < 220 && r.bottom > below) below = r.bottom;
+    }
+
+    if (mount.parentElement !== document.documentElement) {
+      document.documentElement.appendChild(mount);
+    }
+    mount.classList.add('is-fixed');
+    mount.classList.remove('is-inline');
+    const w = mount.offsetWidth || 80;
+    mount.hidden = false;
+    mount.style.right = 'auto';
+    mount.style.top = `${Math.round(below + 8)}px`;
+    mount.style.left = `${Math.round(cr.right - w - 12)}px`;
   }
 
   function hideMount() {
@@ -466,11 +500,13 @@
 
     const isFolder = ctx.kind === 'folder';
     const isLikes = ctx.kind === 'likes';
-    const sub = isFolder
+    const nHide = hideCount();
+    const where = isFolder
       ? `Only this folder · <strong id="xmarks-scope">${esc(state.label)}</strong>`
       : isLikes
         ? `Liked posts`
         : `All bookmarks`;
+    const sub = nHide ? `${where} · Hide is on` : where;
 
     panel.innerHTML = `
       <div class="xmarks-panel-head">
@@ -582,7 +618,7 @@
     progressText.textContent = '0';
 
     try {
-      const bookmarks = await fetchBookmarks({
+      let bookmarks = await fetchBookmarks({
         folderId: ctx.folderId,
         kind: ctx.kind,
         signal: stopSignal,
@@ -592,7 +628,13 @@
         },
       });
 
-      if (!bookmarks.length) throw new Error('Nothing here to export');
+      if (hideCount()) {
+        bookmarks = bookmarks.filter((b) => !shouldHide(flagsFromBookmark(b)));
+      }
+
+      if (!bookmarks.length) {
+        throw new Error(hideCount() ? 'Nothing left after Hide' : 'Nothing here to export');
+      }
 
       progressText.textContent = String(bookmarks.length);
       bar.style.width = '100%';
