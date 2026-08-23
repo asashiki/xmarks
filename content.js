@@ -161,6 +161,20 @@
     );
   }
 
+  function hasPhotoMedia(article) {
+    if (article.querySelector('[data-testid="tweetPhoto"]')) return true;
+    if (article.querySelector('a[href*="/photo/"]')) return true;
+    for (const img of article.querySelectorAll('img')) {
+      const s = img.currentSrc || img.src || '';
+      if (!s || /profile_images|profile_banners|emoji|hashflag/.test(s)) continue;
+      if (/pbs\.twimg\.com\/media\//.test(s)) return true;
+      if (/pbs\.twimg\.com\/.+\.(jpg|jpeg|png|webp)/i.test(s) && !/ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb/.test(s)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   function isGif(article) {
     for (const root of mediaNodes(article)) {
       if (root.querySelector('[aria-label="GIF"], [aria-label="Gif"]')) return true;
@@ -193,14 +207,13 @@
 
   function isQuote(article) {
     if (article.querySelector('[data-testid="quoteTweet"]')) return true;
-    if (article.querySelectorAll('[data-testid="tweetText"]').length > 1) return true;
-    return article.querySelectorAll('[data-testid="User-Name"]').length > 1;
+    return article.querySelectorAll('[data-testid="tweetText"]').length > 1;
   }
 
   function tweetFlags(article) {
     const gif = isGif(article);
     const video = !gif && isVideo(article);
-    const photo = !gif && !video && !!article.querySelector('[data-testid="tweetPhoto"]');
+    const photo = !gif && !video && hasPhotoMedia(article);
     const quote = isQuote(article);
     return {
       gif,
@@ -686,7 +699,7 @@
     }
     if (isFilterRoute()) {
       positionButton();
-      if (!isHomeFeed()) applyFilter();
+      applyFilter();
     } else teardown();
   }
 
@@ -696,7 +709,11 @@
         for (const node of m.addedNodes) {
           if (node.nodeType !== 1) continue;
           if (node.matches?.('article[data-testid="tweet"]')) applyOne(node);
-          else node.querySelectorAll?.('article[data-testid="tweet"]').forEach(applyOne);
+          else {
+            node.querySelectorAll?.('article[data-testid="tweet"]').forEach(applyOne);
+            const host = node.closest?.('article[data-testid="tweet"]');
+            if (host) applyOne(host);
+          }
         }
       }
     }
