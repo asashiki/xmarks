@@ -30,17 +30,19 @@ X moved Bookmarks into **History** (历史). The left tab is bookmarks, the righ
 A **Download** pill sits beside the title (does not push X’s layout).  
 Click → JSON / CSV → optional media → Download.
 
-A **Hide** pill sits next to it. Each item is optional and they stack — check what you don’t want to see:
+**Hide** sits next to it (and on Home / other tweet timelines). Each item is optional and they stack:
 
 | Hide | Removes |
 |------|---------|
-| Reposts | Reposted / 转发 posts |
+| Quotes | Posts that cite another post, with or without a comment |
 | Photos | Still images |
 | Videos | Video posts |
 | GIFs | GIF posts (separate from video) |
-| Text | Text-only posts |
+| Text | Standalone text — quotes are a different checkbox |
 
-Want only photos? Hide Reposts, Videos, GIFs, and Text. Export still saves everything. The checks are remembered.
+Want only photos? Hide Quotes, Videos, GIFs, and Text. Filtering happens on the data X loads, then extra pages are fetched until the list can fill — so the timeline does not collapse and refetch on every scroll. Export still saves everything. The checks are remembered.
+
+On History, X’s header search button is hidden so it does not sit on top of Download.
 
 ## Privacy
 

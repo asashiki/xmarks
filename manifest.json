@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Xmarks",
-  "version": "1.4.0",
-  "description": "Export X bookmarks and likes from History. Free, local, unlimited.",
+  "version": "1.5.0",
+  "description": "Hide quotes/media on X timelines. Export bookmarks from History.",
   "permissions": [
     "storage",
     "cookies",
@@ -20,6 +20,17 @@
     "service_worker": "background.js"
   },
   "content_scripts": [
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["lib/page-filter.js"],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": ["https://x.com/*", "https://twitter.com/*"],
+      "js": ["lib/hide-boot.js"],
+      "run_at": "document_start"
+    },
     {
       "matches": ["https://x.com/*", "https://twitter.com/*"],
       "js": ["content.js"],

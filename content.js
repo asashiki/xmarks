@@ -19,7 +19,7 @@
     media: false,
     label: 'Bookmarks',
     hide: {
-      repost: false,
+      quote: false,
       photo: false,
       video: false,
       gif: false,
@@ -28,15 +28,21 @@
   };
 
   const HIDE_ITEMS = [
-    ['repost', 'Reposts'],
+    ['quote', 'Quotes'],
     ['photo', 'Photos'],
     ['video', 'Videos'],
     ['gif', 'GIFs'],
     ['text', 'Text'],
   ];
 
-  function isBookmarksRoute() {
+  const SEARCH_LABEL = /search|搜索|搜尋|检索|檢索|検索|chercher|buscar|suchen/i;
+
+  function isFilterRoute() {
     return !!pageContext();
+  }
+
+  function isExportRoute() {
+    return !!pageContext()?.exportable;
   }
 
   function getTitleInfo() {
@@ -70,7 +76,7 @@
 
   function ensureChrome() {
     let mount = document.getElementById('xmarks-mount');
-    if (mount) return mount.querySelector('#xmarks-btn');
+    if (mount) return mount.querySelector('#xmarks-hide-btn') || mount.querySelector('#xmarks-btn');
 
     mount = document.createElement('div');
     mount.id = 'xmarks-mount';
@@ -94,32 +100,40 @@
     btn.type = 'button';
     btn.className = 'xmarks-btn';
     btn.setAttribute('aria-label', 'Download');
-    btn.innerHTML = `
-      <span>Download</span>
-      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
-        <path fill="currentColor" d="M12 16.5l-6-6h3.75V3h4.5v7.5H18l-6 6zM4.5 18.75h15v2.25h-15v-2.25z"/>
-      </svg>
-    `;
-    mount.appendChild(btn);
-    document.documentElement.appendChild(mount);
-
+    btn.textContent = 'Download';
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
       document.getElementById('xmarks-hide-panel')?._cleanup?.();
       togglePanel(btn);
     });
+    mount.appendChild(btn);
+    document.documentElement.appendChild(mount);
 
     syncHideButton();
-    return btn;
+    syncDownloadButton();
+    return hideBtn;
+  }
+
+  function syncDownloadButton() {
+    const btn = document.getElementById('xmarks-btn');
+    if (!btn) return;
+    btn.hidden = !isExportRoute();
   }
 
   function hideCount() {
     return HIDE_ITEMS.reduce((n, [id]) => n + (state.hide[id] ? 1 : 0), 0);
   }
 
-  function persistHide() {
-    chrome.storage.local.set({ xmarks_hide: { ...state.hide } });
+  function publishHide() {
+    const hide = { ...state.hide };
+    chrome.storage.local.set({ xmarks_hide: hide });
+    try {
+      sessionStorage.setItem('xmarks_hide', JSON.stringify(hide));
+    } catch {
+      /* ignore */
+    }
+    window.postMessage({ source: 'xmarks', type: 'hide', hide }, '*');
   }
 
   function syncHideButton() {
@@ -130,12 +144,6 @@
     b.classList.toggle('is-on', n > 0);
     b.setAttribute('aria-expanded', document.getElementById('xmarks-hide-panel') ? 'true' : 'false');
     b.setAttribute('aria-label', n ? `Hide ${n} kinds` : 'Hide');
-  }
-
-  function isRepostLabel(text) {
-    const t = String(text || '');
-    if (/(liked|likes|喜欢|喜歡|いいね)/i.test(t)) return false;
-    return /(reposted|retweeted|转帖|转发|轉發|轉帖|リポスト|리포스트)/i.test(t);
   }
 
   function isGif(article) {
@@ -155,22 +163,25 @@
     return false;
   }
 
+  function isQuote(article) {
+    if (article.querySelector('[data-testid="quoteTweet"]')) return true;
+    if (article.querySelectorAll('[data-testid="tweetText"]').length > 1) return true;
+    return article.querySelectorAll('[data-testid="User-Name"]').length > 1;
+  }
+
   function tweetFlags(article) {
     const gif = isGif(article);
     const hasPlayer = !gif && !!article.querySelector(
       '[data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="previewInterstitial"], video'
     );
     const photo = !gif && !hasPlayer && !!article.querySelector('[data-testid="tweetPhoto"]');
-    const root = article.closest('[data-testid="cellInnerDiv"]') || article;
-    const repost = [...root.querySelectorAll('[data-testid="socialContext"]')].some((n) =>
-      isRepostLabel(n.textContent)
-    );
+    const quote = isQuote(article);
     return {
       gif,
       video: hasPlayer,
       photo,
-      text: !gif && !hasPlayer && !photo,
-      repost,
+      quote,
+      text: !gif && !hasPlayer && !photo && !quote,
     };
   }
 
@@ -181,13 +192,17 @@
     return false;
   }
 
+  function applyOne(article) {
+    if (!article?.matches?.('article[data-testid="tweet"]')) return;
+    const cell = article.closest('[data-testid="cellInnerDiv"]') || article;
+    const hide = isFilterRoute() && shouldHide(tweetFlags(article));
+    if (cell.classList.contains('xmarks-hide') !== hide) {
+      cell.classList.toggle('xmarks-hide', hide);
+    }
+  }
+
   function applyFilter() {
-    const active = isBookmarksRoute();
-    document.querySelectorAll('article[data-testid="tweet"]').forEach((article) => {
-      const flags = tweetFlags(article);
-      const cell = article.closest('[data-testid="cellInnerDiv"]') || article;
-      cell.classList.toggle('xmarks-hide', active && shouldHide(flags));
-    });
+    document.querySelectorAll('article[data-testid="tweet"]').forEach(applyOne);
   }
 
   function toggleHidePanel(anchor) {
@@ -207,7 +222,7 @@
     panel.innerHTML = `
       <div class="xmarks-panel-head">
         <div class="xmarks-panel-title">Hide</div>
-        <div class="xmarks-panel-sub">Only the page. Export still saves everything.</div>
+        <div class="xmarks-panel-sub">Quotes are posts that cite another post. Export still saves everything.</div>
       </div>
       <div class="xmarks-hide-list">
         ${HIDE_ITEMS.map(
@@ -226,10 +241,12 @@
       input.addEventListener('change', () => {
         const id = input.dataset.hide;
         if (!HIDE_ITEMS.some(([key]) => key === id)) return;
+        const was = state.hide[id];
         state.hide[id] = input.checked;
-        persistHide();
+        publishHide();
         syncHideButton();
         applyFilter();
+        if (was && !input.checked) remountTimeline();
       });
     });
 
@@ -267,6 +284,42 @@
     document.querySelectorAll('.xmarks-hide').forEach((el) => el.classList.remove('xmarks-hide'));
   }
 
+  function remountTimeline() {
+    const path = location.pathname;
+    const link = document.querySelector(`nav a[href="${path}"], a[href="${path}"][role="tab"], a[href="${path}"][role="link"]`);
+    if (link) {
+      link.click();
+      return;
+    }
+    location.reload();
+  }
+
+  function hideNativeSearch() {
+    if (!isExportRoute()) {
+      unhideNativeSearch();
+      return;
+    }
+    const col = document.querySelector('[data-testid="primaryColumn"]');
+    if (!col) return;
+    const top = col.getBoundingClientRect().top;
+    col.querySelectorAll('button[aria-label]').forEach((btn) => {
+      if (btn.closest('#xmarks-mount, .xmarks-panel')) return;
+      const r = btn.getBoundingClientRect();
+      if (r.bottom < top || r.top > top + 72) return;
+      const label = btn.getAttribute('aria-label') || '';
+      if (!SEARCH_LABEL.test(label)) return;
+      btn.hidden = true;
+      btn.setAttribute('data-xmarks-hidden-search', '');
+    });
+  }
+
+  function unhideNativeSearch() {
+    document.querySelectorAll('[data-xmarks-hidden-search]').forEach((btn) => {
+      btn.hidden = false;
+      btn.removeAttribute('data-xmarks-hidden-search');
+    });
+  }
+
   /**
    * Sit the chrome on the History header row.
    * Pure fixed positioning — zero impact on X's header flow.
@@ -274,7 +327,7 @@
    * also pins to the column / viewport if no heading is found.
    */
   function positionButton() {
-    if (!isBookmarksRoute()) {
+    if (!isFilterRoute()) {
       teardown();
       return;
     }
@@ -291,6 +344,8 @@
     const btn = ensureChrome();
     const mount = document.getElementById('xmarks-mount');
     if (!mount || !btn) return;
+    syncDownloadButton();
+    hideNativeSearch();
 
     const col =
       document.querySelector('[data-testid="primaryColumn"]') ||
@@ -331,6 +386,7 @@
     document.getElementById('xmarks-hide-panel')?._cleanup?.();
     document.getElementById('xmarks-hide-panel')?.remove();
     document.getElementById('xmarks-mount')?.remove();
+    unhideNativeSearch();
     clearFilter();
     pinnedH2 = null;
   }
@@ -518,31 +574,38 @@
       .replace(/"/g, '&quot;');
   }
 
-  function tick() {
+  function tickChrome() {
     const path = location.pathname;
     if (path !== lastPath) {
       lastPath = path;
       teardown();
     }
-    if (isBookmarksRoute()) {
-      positionButton();
-      applyFilter();
-    } else teardown();
+    if (isFilterRoute()) positionButton();
+    else teardown();
   }
 
-  const obs = new MutationObserver(() => {
-    if (tick._raf) return;
-    tick._raf = requestAnimationFrame(() => {
-      tick._raf = 0;
-      tick();
+  const obs = new MutationObserver((mutations) => {
+    if (isFilterRoute()) {
+      for (const m of mutations) {
+        for (const node of m.addedNodes) {
+          if (node.nodeType !== 1) continue;
+          if (node.matches?.('article[data-testid="tweet"]')) applyOne(node);
+          else node.querySelectorAll?.('article[data-testid="tweet"]').forEach(applyOne);
+        }
+      }
+    }
+    if (tickChrome._raf) return;
+    tickChrome._raf = requestAnimationFrame(() => {
+      tickChrome._raf = 0;
+      tickChrome();
     });
   });
   obs.observe(document.documentElement, { childList: true, subtree: true });
 
   window.addEventListener('scroll', () => positionButton(), true);
   window.addEventListener('resize', () => positionButton());
-  setInterval(tick, 800);
-  tick();
+  setInterval(tickChrome, 1500);
+  tickChrome();
 
   const twid = document.cookie.match(/twid=u%3D(\d+)/);
   if (twid) chrome.storage.local.set({ xmarks_user_id: twid[1] });
@@ -553,12 +616,13 @@
         if (typeof r.xmarks_hide[id] === 'boolean') state.hide[id] = r.xmarks_hide[id];
       }
     } else if (r.xmarks_filter === 'photo') {
-      state.hide = { repost: false, photo: false, video: true, gif: true, text: true };
+      state.hide = { quote: false, photo: false, video: true, gif: true, text: true };
     } else if (r.xmarks_filter === 'video') {
-      state.hide = { repost: false, photo: true, video: false, gif: false, text: true };
+      state.hide = { quote: false, photo: true, video: false, gif: false, text: true };
     } else if (r.xmarks_filter === 'text') {
-      state.hide = { repost: false, photo: true, video: true, gif: true, text: false };
+      state.hide = { quote: false, photo: true, video: true, gif: true, text: false };
     }
+    publishHide();
     syncHideButton();
     applyFilter();
   });
