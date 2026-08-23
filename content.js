@@ -220,7 +220,6 @@
 
   function applyOne(article) {
     if (!article?.matches?.('article[data-testid="tweet"]')) return;
-    if (isHomeFeed()) return;
     const cell = article.closest('[data-testid="cellInnerDiv"]') || article;
     const hide = isFilterRoute() && shouldHide(tweetFlags(article));
     if (cell.classList.contains('xmarks-hide') !== hide) {
@@ -229,13 +228,7 @@
   }
 
   function applyFilter() {
-    if (isHomeFeed()) return;
     document.querySelectorAll('article[data-testid="tweet"]').forEach(applyOne);
-  }
-
-  function refreshHomeFeed() {
-    const tab = document.querySelector('[data-testid="primaryColumn"] [role="tab"][aria-selected="true"]');
-    if (tab) tab.click();
   }
 
   function toggleHidePanel(anchor) {
@@ -277,8 +270,7 @@
         state.hide[id] = input.checked;
         publishHide();
         syncHideButton();
-        if (isHomeFeed()) refreshHomeFeed();
-        else applyFilter();
+        applyFilter();
       });
     });
 

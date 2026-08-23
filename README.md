@@ -44,7 +44,7 @@ Want only photos? Hide Quotes, Videos, GIFs, and Text. **Download follows Hide**
 
 On History the header search icon is hidden. Hide / Download sit in that header row.
 
-Home only shows Hide. X’s Home AppBar right slot is the timeline-settings control (For you / Following), not a tool slot, so Hide is not inserted there. It sits as a small dock just under the Home tabs, on the right edge of the tweet column. Home filtering is applied to the feed data before tweets mount, so the timeline is not collapsed and does not spin-reload.
+Home and profile pages also use Hide. The feed request is filtered when possible; the visible list is filtered the same way as History so a refresh cannot leave Hide doing nothing. History / Download are unchanged.
 
 ## Privacy
 
