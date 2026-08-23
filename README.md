@@ -40,9 +40,9 @@ Click → JSON / CSV → optional media → Download.
 | GIFs | GIF posts (separate from video) |
 | Text | Standalone text — quotes are a different checkbox |
 
-Want only photos? Hide Quotes, Videos, GIFs, and Text. Filtering happens on the data X loads, then extra pages are fetched until the list can fill — so the timeline does not collapse and refetch on every scroll. Export still saves everything. The checks are remembered.
+Want only photos? Hide Quotes, Videos, GIFs, and Text. Export still saves everything. The checks are remembered.
 
-On History, X’s header search button is hidden so it does not sit on top of Download.
+On History the header search icon is hidden. Hide / Download sit in the header action row, to the right of X’s own buttons — they do not cover them. Home only shows Hide.
 
 ## Privacy
 

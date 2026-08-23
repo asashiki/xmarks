@@ -100,7 +100,12 @@
     btn.type = 'button';
     btn.className = 'xmarks-btn';
     btn.setAttribute('aria-label', 'Download');
-    btn.textContent = 'Download';
+    btn.innerHTML = `
+      <span>Download</span>
+      <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true">
+        <path fill="currentColor" d="M12 16.5l-6-6h3.75V3h4.5v7.5H18l-6 6zM4.5 18.75h15v2.25h-15v-2.25z"/>
+      </svg>
+    `;
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -126,14 +131,7 @@
   }
 
   function publishHide() {
-    const hide = { ...state.hide };
-    chrome.storage.local.set({ xmarks_hide: hide });
-    try {
-      sessionStorage.setItem('xmarks_hide', JSON.stringify(hide));
-    } catch {
-      /* ignore */
-    }
-    window.postMessage({ source: 'xmarks', type: 'hide', hide }, '*');
+    chrome.storage.local.set({ xmarks_hide: { ...state.hide } });
   }
 
   function syncHideButton() {
@@ -146,19 +144,38 @@
     b.setAttribute('aria-label', n ? `Hide ${n} kinds` : 'Hide');
   }
 
-  function isGif(article) {
-    const roots = article.querySelectorAll(
-      '[data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="previewInterstitial"]'
+  function mediaNodes(article) {
+    return article.querySelectorAll(
+      '[data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="previewInterstitial"], [data-testid="tweetPhoto"]'
     );
-    for (const root of roots) {
+  }
+
+  function isGif(article) {
+    for (const root of mediaNodes(article)) {
       if (root.querySelector('[aria-label="GIF"], [aria-label="Gif"]')) return true;
-      const aria = root.getAttribute('aria-label') || '';
-      if (/(^|[\s([])GIF([\s)\]]|$)/i.test(aria)) return true;
-      for (const el of root.querySelectorAll('span, div')) {
-        if (el.childNodes.length === 1 && el.childNodes[0].nodeType === 3 && el.textContent.trim() === 'GIF') {
-          return true;
-        }
+      if (/(^|[\s([])GIF([\s)\]]|$)/i.test(root.getAttribute('aria-label') || '')) return true;
+      for (const el of root.querySelectorAll('span')) {
+        if (el.children.length === 0 && el.textContent.trim() === 'GIF') return true;
       }
+    }
+    return false;
+  }
+
+  function isVideo(article) {
+    if (isGif(article)) return false;
+    if (
+      article.querySelector(
+        'video, [data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="previewInterstitial"]'
+      )
+    ) {
+      return true;
+    }
+    for (const img of article.querySelectorAll('img')) {
+      const s = img.currentSrc || img.src || '';
+      if (/ext_tw_video_thumb|amplify_video_thumb|tweet_video_thumb|video\.twimg/.test(s)) return true;
+    }
+    for (const root of mediaNodes(article)) {
+      if (/\b\d{1,2}:\d{2}\b/.test(root.textContent || '')) return true;
     }
     return false;
   }
@@ -171,17 +188,15 @@
 
   function tweetFlags(article) {
     const gif = isGif(article);
-    const hasPlayer = !gif && !!article.querySelector(
-      '[data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="previewInterstitial"], video'
-    );
-    const photo = !gif && !hasPlayer && !!article.querySelector('[data-testid="tweetPhoto"]');
+    const video = !gif && isVideo(article);
+    const photo = !gif && !video && !!article.querySelector('[data-testid="tweetPhoto"]');
     const quote = isQuote(article);
     return {
       gif,
-      video: hasPlayer,
+      video,
       photo,
       quote,
-      text: !gif && !hasPlayer && !photo && !quote,
+      text: !gif && !video && !photo && !quote,
     };
   }
 
@@ -241,12 +256,10 @@
       input.addEventListener('change', () => {
         const id = input.dataset.hide;
         if (!HIDE_ITEMS.some(([key]) => key === id)) return;
-        const was = state.hide[id];
         state.hide[id] = input.checked;
         publishHide();
         syncHideButton();
         applyFilter();
-        if (was && !input.checked) remountTimeline();
       });
     });
 
@@ -284,14 +297,30 @@
     document.querySelectorAll('.xmarks-hide').forEach((el) => el.classList.remove('xmarks-hide'));
   }
 
-  function remountTimeline() {
-    const path = location.pathname;
-    const link = document.querySelector(`nav a[href="${path}"], a[href="${path}"][role="tab"], a[href="${path}"][role="link"]`);
-    if (link) {
-      link.click();
-      return;
+  function headingActionRow(heading) {
+    if (!heading) return null;
+    const col =
+      document.querySelector('[data-testid="primaryColumn"]') ||
+      document.querySelector('main[role="main"]');
+    let node = heading.parentElement;
+    for (let i = 0; i < 8 && node && (!col || col.contains(node)); i++) {
+      const cs = getComputedStyle(node);
+      const row = (cs.display === 'flex' || cs.display === 'inline-flex') && cs.flexDirection !== 'column';
+      if (row) return node;
+      node = node.parentElement;
     }
-    location.reload();
+    return heading.parentElement;
+  }
+
+  function headerActionSlot() {
+    const heading = getTitleInfo()?.h2;
+    const row = headingActionRow(heading);
+    if (!row) return null;
+    const kids = [...row.children];
+    const headingKid = kids.find((k) => heading && k.contains(heading));
+    const others = kids.filter((k) => k !== headingKid && k.id !== 'xmarks-mount');
+    const action = [...others].reverse().find((k) => k.querySelector('button, a, svg'));
+    return action || row;
   }
 
   function hideNativeSearch() {
@@ -299,24 +328,26 @@
       unhideNativeSearch();
       return;
     }
-    const col = document.querySelector('[data-testid="primaryColumn"]');
-    if (!col) return;
-    const top = col.getBoundingClientRect().top;
-    col.querySelectorAll('button[aria-label]').forEach((btn) => {
-      if (btn.closest('#xmarks-mount, .xmarks-panel')) return;
-      const r = btn.getBoundingClientRect();
-      if (r.bottom < top || r.top > top + 72) return;
-      const label = btn.getAttribute('aria-label') || '';
-      if (!SEARCH_LABEL.test(label)) return;
-      btn.hidden = true;
-      btn.setAttribute('data-xmarks-hidden-search', '');
+    const heading = getTitleInfo()?.h2;
+    const row = headingActionRow(heading);
+    if (!row || !heading) return;
+    const titleRight = heading.getBoundingClientRect().right;
+    const top = heading.getBoundingClientRect().top;
+    row.querySelectorAll('button, div[role="button"], a[role="button"]').forEach((el) => {
+      if (el.closest('#xmarks-mount, .xmarks-panel')) return;
+      const r = el.getBoundingClientRect();
+      if (r.height < 8 || r.top > top + 80 || r.right < titleRight - 4) return;
+      const text = (el.textContent || '').replace(/\s+/g, '').trim();
+      const label = `${el.getAttribute('aria-label') || ''} ${el.getAttribute('title') || ''}`;
+      const iconOnly = !!el.querySelector('svg') && text.length === 0;
+      if (!SEARCH_LABEL.test(label) && !iconOnly) return;
+      el.setAttribute('data-xmarks-hidden-search', '');
     });
   }
 
   function unhideNativeSearch() {
-    document.querySelectorAll('[data-xmarks-hidden-search]').forEach((btn) => {
-      btn.hidden = false;
-      btn.removeAttribute('data-xmarks-hidden-search');
+    document.querySelectorAll('[data-xmarks-hidden-search]').forEach((el) => {
+      el.removeAttribute('data-xmarks-hidden-search');
     });
   }
 
@@ -347,32 +378,52 @@
     syncDownloadButton();
     hideNativeSearch();
 
+    const slot = headerActionSlot();
+    if (slot) {
+      mount.classList.add('is-inline');
+      mount.classList.remove('is-fixed');
+      mount.style.top = '';
+      mount.style.left = '';
+      mount.style.right = '';
+      if (mount.parentElement !== slot) slot.appendChild(mount);
+      mount.hidden = false;
+      return;
+    }
+
     const col =
       document.querySelector('[data-testid="primaryColumn"]') ||
       document.querySelector('main[role="main"]');
     const cr = col?.getBoundingClientRect();
-    const hr = info?.h2?.getBoundingClientRect();
-    const headingOk = hr && hr.width >= 4 && hr.height >= 4 && hr.bottom > 0;
-    const box = headingOk ? hr : cr;
-    if (!box || box.width < 4) {
-      // Last resort: keep it on screen so a layout change can't hide us.
+    const heading = info?.h2;
+    const row = headingActionRow(heading);
+    const natives = [...(row || col || document).querySelectorAll('button, a, div[role="button"]')].filter(
+      (el) => !el.closest('#xmarks-mount') && el.getBoundingClientRect().height > 8
+    );
+    const last = natives[natives.length - 1];
+    const lr = last?.getBoundingClientRect();
+    const hr = heading?.getBoundingClientRect();
+    const topBox = lr || hr || cr;
+    if (!topBox || topBox.width < 4) {
       mount.hidden = false;
+      mount.classList.add('is-fixed');
+      mount.classList.remove('is-inline');
+      if (mount.parentElement !== document.documentElement) document.documentElement.appendChild(mount);
       mount.style.top = '12px';
       mount.style.right = '12px';
       mount.style.left = 'auto';
       return;
     }
 
+    mount.classList.add('is-fixed');
+    mount.classList.remove('is-inline');
+    if (mount.parentElement !== document.documentElement) document.documentElement.appendChild(mount);
     const btnH = 32;
-    const mountW = mount.offsetWidth || 280;
-    const top = headingOk ? hr.top + (hr.height - btnH) / 2 : box.top + 10;
-    const hugRight = (cr || box).right - mountW - 12;
-    const left = Math.max((cr || box).left + 8, hugRight);
-
+    const top = topBox.top + (topBox.height - btnH) / 2;
+    const left = Math.round((lr ? lr.right : topBox.right) + 8);
     mount.hidden = false;
     mount.style.right = 'auto';
     mount.style.top = `${Math.round(top)}px`;
-    mount.style.left = `${Math.round(left)}px`;
+    mount.style.left = `${left}px`;
   }
 
   function hideMount() {
@@ -580,8 +631,10 @@
       lastPath = path;
       teardown();
     }
-    if (isFilterRoute()) positionButton();
-    else teardown();
+    if (isFilterRoute()) {
+      positionButton();
+      applyFilter();
+    } else teardown();
   }
 
   const obs = new MutationObserver((mutations) => {

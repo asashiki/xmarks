@@ -2,15 +2,34 @@
    Mount is position:fixed; never participates in X's header flex. */
 
 .xmarks-mount {
-  position: fixed;
-  z-index: 2147483000;
   display: flex;
   align-items: center;
   gap: 8px;
-  pointer-events: none; /* container ignores hits; children re-enable */
+  flex-shrink: 0;
+}
+
+.xmarks-mount.is-fixed {
+  position: fixed;
+  z-index: 2147483000;
+  pointer-events: none;
+}
+
+.xmarks-mount.is-inline {
+  position: relative;
+  z-index: 2;
+  margin-inline-start: 8px;
+  pointer-events: auto;
 }
 
 .xmarks-mount[hidden] {
+  display: none !important;
+}
+
+.xmarks-btn[hidden] {
+  display: none !important;
+}
+
+[data-xmarks-hidden-search] {
   display: none !important;
 }
 
@@ -43,7 +62,7 @@
   justify-content: center;
   gap: 4px;
   height: 32px;
-  padding: 0 14px;
+  padding: 0 12px 0 14px;
   border-radius: 9999px;
   border: 1px solid rgb(207, 217, 222);
   color: rgb(15, 20, 25);
