@@ -45,6 +45,10 @@
     return !!pageContext()?.exportable;
   }
 
+  function isHomeFeed() {
+    return pageContext()?.kind === 'timeline';
+  }
+
   function getTitleInfo() {
     const root =
       document.querySelector('[data-testid="primaryColumn"]') ||
@@ -131,7 +135,14 @@
   }
 
   function publishHide() {
-    chrome.storage.local.set({ xmarks_hide: { ...state.hide } });
+    const hide = { ...state.hide };
+    chrome.storage.local.set({ xmarks_hide: hide });
+    try {
+      sessionStorage.setItem('xmarks_hide', JSON.stringify(hide));
+    } catch {
+      /* ignore */
+    }
+    window.postMessage({ source: 'xmarks', type: 'hide', hide }, '*');
   }
 
   function syncHideButton() {
@@ -209,6 +220,7 @@
 
   function applyOne(article) {
     if (!article?.matches?.('article[data-testid="tweet"]')) return;
+    if (isHomeFeed()) return;
     const cell = article.closest('[data-testid="cellInnerDiv"]') || article;
     const hide = isFilterRoute() && shouldHide(tweetFlags(article));
     if (cell.classList.contains('xmarks-hide') !== hide) {
@@ -217,7 +229,13 @@
   }
 
   function applyFilter() {
+    if (isHomeFeed()) return;
     document.querySelectorAll('article[data-testid="tweet"]').forEach(applyOne);
+  }
+
+  function refreshHomeFeed() {
+    const tab = document.querySelector('[data-testid="primaryColumn"] [role="tab"][aria-selected="true"]');
+    if (tab) tab.click();
   }
 
   function toggleHidePanel(anchor) {
@@ -259,7 +277,8 @@
         state.hide[id] = input.checked;
         publishHide();
         syncHideButton();
-        applyFilter();
+        if (isHomeFeed()) refreshHomeFeed();
+        else applyFilter();
       });
     });
 
@@ -675,7 +694,7 @@
     }
     if (isFilterRoute()) {
       positionButton();
-      applyFilter();
+      if (!isHomeFeed()) applyFilter();
     } else teardown();
   }
 
