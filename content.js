@@ -18,7 +18,15 @@
     format: 'json',
     media: false,
     label: 'Bookmarks',
+    filter: 'all',
   };
+
+  const FILTERS = [
+    ['all', 'All'],
+    ['photo', 'Photo'],
+    ['video', 'Video'],
+    ['text', 'Text'],
+  ];
 
   function isBookmarksRoute() {
     return !!pageContext();
@@ -39,13 +47,34 @@
     return { h2, text };
   }
 
-  function ensureButton() {
+  function ensureChrome() {
     let mount = document.getElementById('xmarks-mount');
     if (mount) return mount.querySelector('#xmarks-btn');
 
     mount = document.createElement('div');
     mount.id = 'xmarks-mount';
     mount.className = 'xmarks-mount';
+
+    const filter = document.createElement('div');
+    filter.className = 'xmarks-filter';
+    filter.setAttribute('role', 'radiogroup');
+    filter.setAttribute('aria-label', 'Show');
+    for (const [id, label] of FILTERS) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'xmarks-filter-btn' + (state.filter === id ? ' is-on' : '');
+      b.dataset.filter = id;
+      b.setAttribute('role', 'radio');
+      b.setAttribute('aria-checked', state.filter === id ? 'true' : 'false');
+      b.textContent = label;
+      b.addEventListener('click', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setFilter(id);
+      });
+      filter.appendChild(b);
+    }
+    mount.appendChild(filter);
 
     const btn = document.createElement('button');
     btn.id = 'xmarks-btn';
@@ -70,6 +99,52 @@
     return btn;
   }
 
+  function setFilter(id) {
+    if (!FILTERS.some(([key]) => key === id)) return;
+    state.filter = id;
+    chrome.storage.local.set({ xmarks_filter: id });
+    syncFilterButtons();
+    applyFilter();
+  }
+
+  function syncFilterButtons() {
+    document.querySelectorAll('.xmarks-filter-btn').forEach((b) => {
+      const on = b.dataset.filter === state.filter;
+      b.classList.toggle('is-on', on);
+      b.setAttribute('aria-checked', on ? 'true' : 'false');
+    });
+  }
+
+  function classifyTweet(article) {
+    if (
+      article.querySelector(
+        '[data-testid="videoPlayer"], [data-testid="videoComponent"], [data-testid="previewInterstitial"], video'
+      )
+    ) {
+      return 'video';
+    }
+    if (article.querySelector('[data-testid="tweetPhoto"]')) return 'photo';
+    return 'text';
+  }
+
+  function applyFilter() {
+    const mode = isBookmarksRoute() ? state.filter : 'all';
+    document.querySelectorAll('[data-testid="cellInnerDiv"]').forEach((cell) => {
+      const article = cell.querySelector('article[data-testid="tweet"]');
+      if (!article) {
+        cell.classList.remove('xmarks-hide');
+        return;
+      }
+      const kind = classifyTweet(article);
+      article.dataset.xmarksKind = kind;
+      cell.classList.toggle('xmarks-hide', mode !== 'all' && kind !== mode);
+    });
+  }
+
+  function clearFilter() {
+    document.querySelectorAll('.xmarks-hide').forEach((el) => el.classList.remove('xmarks-hide'));
+  }
+
   /**
    * Sit the pill just to the right of the title, same vertical center.
    * Pure fixed positioning — zero impact on X's header flow.
@@ -92,7 +167,7 @@
     const scope = document.getElementById('xmarks-scope');
     if (scope) scope.textContent = state.label;
 
-    const btn = ensureButton();
+    const btn = ensureChrome();
     const mount = document.getElementById('xmarks-mount');
     if (!mount || !btn) return;
 
@@ -106,21 +181,19 @@
     const gap = 10;
     const btnH = 32;
     const top = r.top + (r.height - btnH) / 2;
-    const left = r.right + gap;
+    const col = document.querySelector('[data-testid="primaryColumn"]');
+    const cr = col?.getBoundingClientRect();
+    const mountW = mount.offsetWidth || 280;
+    let left = r.right + gap;
+    if (cr) {
+      const hugRight = cr.right - mountW - 12;
+      if (hugRight >= r.right + gap) left = hugRight;
+      else left = Math.max(cr.left + 8, hugRight);
+    }
 
     mount.hidden = false;
     mount.style.top = `${Math.round(top)}px`;
     mount.style.left = `${Math.round(left)}px`;
-
-    // If it would overflow the primary column, keep it inside
-    const col = document.querySelector('[data-testid="primaryColumn"]');
-    if (col) {
-      const cr = col.getBoundingClientRect();
-      const mountW = mount.offsetWidth || 110;
-      if (left + mountW > cr.right - 8) {
-        mount.style.left = `${Math.round(cr.right - mountW - 8)}px`;
-      }
-    }
   }
 
   function hideMount() {
@@ -132,6 +205,7 @@
     document.getElementById('xmarks-panel')?._cleanup?.();
     document.getElementById('xmarks-panel')?.remove();
     document.getElementById('xmarks-mount')?.remove();
+    clearFilter();
     pinnedH2 = null;
   }
 
@@ -318,8 +392,10 @@
       lastPath = path;
       teardown();
     }
-    if (isBookmarksRoute()) positionButton();
-    else teardown();
+    if (isBookmarksRoute()) {
+      positionButton();
+      applyFilter();
+    } else teardown();
   }
 
   const obs = new MutationObserver(() => {
@@ -338,6 +414,14 @@
 
   const twid = document.cookie.match(/twid=u%3D(\d+)/);
   if (twid) chrome.storage.local.set({ xmarks_user_id: twid[1] });
+
+  chrome.storage.local.get('xmarks_filter', (r) => {
+    if (FILTERS.some(([id]) => id === r.xmarks_filter)) {
+      state.filter = r.xmarks_filter;
+      syncFilterButtons();
+      applyFilter();
+    }
+  });
 
   function syncTheme() {
     try {

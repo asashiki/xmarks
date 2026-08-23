@@ -26,6 +26,17 @@ No account · no paywall · no 20-item limit · 100% local.
 A **Download** pill sits beside the title (does not push X’s layout).  
 Click → JSON / CSV → optional media → Download.
 
+**All / Photo / Video / Text** sits next to it. It only changes what’s visible on the page:
+
+| Switch | Shows |
+|--------|--------|
+| All | Everything (default) |
+| Photo | Tweets with still images |
+| Video | Tweets with video or GIF |
+| Text | Text-only tweets |
+
+Export still saves the whole folder, not just the filtered view. The last switch is remembered.
+
 ## Privacy
 
 - No servers, no analytics, no login for the extension
