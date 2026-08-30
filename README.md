@@ -1,11 +1,14 @@
 # Xmarks
-<img width="1090" height="647" alt="image" src="https://github.com/user-attachments/assets/9dd0a35d-3408-4342-934b-d3fad6a35681" />
-<img width="1256" height="633" alt="image" src="https://github.com/user-attachments/assets/1c55ab5b-dd4e-4f13-83db-12f7958d58f1" />
 
-Free X (Twitter) bookmarks exporter.
+**Export all your X (Twitter) bookmarks—or just one folder—to JSON or CSV, with optional media downloads.**
 
-Export from the **page you’re on** — the whole library, or just one folder.  
-No account · no paywall · no 20-item limit · 100% local.
+Free browser extension · no extra account · no paywall · no 20-item limit · 100% local.
+
+<p align="center">
+  <img width="1090" height="647" alt="Xmarks export controls added to the X bookmarks page" src="https://github.com/user-attachments/assets/9dd0a35d-3408-4342-934b-d3fad6a35681" />
+</p>
+
+<p align="center"><strong><a href="https://github.com/asashiki/xmarks/archive/refs/heads/master.zip">Download extension (ZIP)</a></strong></p>
 
 ## Install (Chrome / Edge / Brave / Arc)
 
@@ -19,6 +22,10 @@ No account · no paywall · no 20-item limit · 100% local.
 ## Use
 
 X moved Bookmarks into **History** (历史). The left tab is bookmarks, the right tab is likes; folders still sit under bookmarks.
+
+<p align="center">
+  <img width="1256" height="633" alt="Xmarks export dialog with JSON, CSV, and media options" src="https://github.com/user-attachments/assets/1c55ab5b-dd4e-4f13-83db-12f7958d58f1" />
+</p>
 
 | Page | Exports |
 |------|---------|
@@ -61,4 +68,3 @@ Home and profile pages also use Hide. The feed request is filtered when possible
 ## License
 
 MIT
-
