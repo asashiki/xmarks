@@ -1,13 +1,16 @@
 /**
- * Xmarks — Download control next to the bookmark title.
- * Button is position:fixed from the title's bounding box so X's
- * header layout is never modified (no flex insertion).
+ * Xmarks — Download / Hide chrome on History & Bookmarks.
+ * History controls are position:fixed beside the native search icon
+ * so X's header flex (and search) are never modified or hidden.
  */
 
 (async function Xmarks() {
   const { pageContext, fetchBookmarks, downloadData, downloadMedia, flagsFromBookmark } = await import(
     chrome.runtime.getURL('lib/core.js')
   );
+
+  // Flip to true to restore Hide UI + feed filtering on Home / profiles.
+  const ENABLE_TIMELINE_HIDE_UI = false;
 
   let lastPath = '';
   let exporting = false;
@@ -37,12 +40,16 @@
 
   const SEARCH_LABEL = /search|搜索|搜尋|检索|檢索|検索|chercher|buscar|suchen/i;
 
-  function isFilterRoute() {
-    return !!pageContext();
-  }
-
   function isExportRoute() {
     return !!pageContext()?.exportable;
+  }
+
+  /** Hide / classify chrome + tweet filtering. Bookmarks/History always; timeline only if flagged. */
+  function isFilterRoute() {
+    const ctx = pageContext();
+    if (!ctx) return false;
+    if (ctx.exportable) return true;
+    return ENABLE_TIMELINE_HIDE_UI && ctx.kind === 'timeline';
   }
 
   function isHomeFeed() {
@@ -336,22 +343,16 @@
     return heading.parentElement;
   }
 
-  function headerActionSlot() {
+  /** Locate X's header search control (History / Bookmarks). Selectors are best-effort. */
+  function findNativeSearchButton(scope) {
+    if (!scope) return null;
     const heading = getTitleInfo()?.h2;
-    return headingActionRow(heading);
-  }
-
-  function hideNativeSearch() {
-    if (!isExportRoute()) {
-      unhideNativeSearch();
-      return;
-    }
-    const heading = getTitleInfo()?.h2;
-    const row = headingActionRow(heading);
-    if (!row || !heading) return;
+    if (!heading) return null;
     const titleRight = heading.getBoundingClientRect().right;
     const top = heading.getBoundingClientRect().top;
-    row.querySelectorAll('button, div[role="button"], a[role="button"]').forEach((el) => {
+    let best = null;
+    let bestRight = -Infinity;
+    scope.querySelectorAll('button, div[role="button"], a[role="button"]').forEach((el) => {
       if (el.closest('#xmarks-mount, .xmarks-panel')) return;
       const r = el.getBoundingClientRect();
       if (r.height < 8 || r.top > top + 80 || r.right < titleRight - 4) return;
@@ -359,10 +360,15 @@
       const label = `${el.getAttribute('aria-label') || ''} ${el.getAttribute('title') || ''}`;
       const iconOnly = !!el.querySelector('svg') && text.length === 0;
       if (!SEARCH_LABEL.test(label) && !iconOnly) return;
-      el.setAttribute('data-xmarks-hidden-search', '');
+      if (r.right >= bestRight) {
+        best = el;
+        bestRight = r.right;
+      }
     });
+    return best;
   }
 
+  /** Clear hide attrs left by older builds that covered the search icon. */
   function unhideNativeSearch() {
     document.querySelectorAll('[data-xmarks-hidden-search]').forEach((el) => {
       el.removeAttribute('data-xmarks-hidden-search');
@@ -395,63 +401,77 @@
     if (!mount || !btn) return;
     syncDownloadButton();
 
+    // Always restore native search (older builds hid it).
+    unhideNativeSearch();
+
     if (isExportRoute()) {
-      hideNativeSearch();
       placeHistoryHeader(mount);
       return;
     }
 
-    unhideNativeSearch();
+    // Timeline Hide UI — gated by ENABLE_TIMELINE_HIDE_UI via isFilterRoute.
     placeHomeDock(mount);
   }
 
+  /**
+   * Fixed chrome to the left of the native search icon.
+   * Never insert into X's header flex — that pushed / covered search (#2).
+   */
   function placeHistoryHeader(mount) {
-    const slot = headerActionSlot();
-    if (slot) {
-      mount.classList.add('is-inline');
-      mount.classList.remove('is-fixed');
-      mount.style.top = '';
-      mount.style.left = '';
-      mount.style.right = '';
-      if (mount.parentElement !== slot) slot.appendChild(mount);
-      mount.hidden = false;
-      return;
-    }
-
     const col =
       document.querySelector('[data-testid="primaryColumn"]') ||
       document.querySelector('main[role="main"]');
-    const cr = col?.getBoundingClientRect();
     const heading = getTitleInfo()?.h2;
     const row = headingActionRow(heading);
-    const natives = [...(row || col || document).querySelectorAll('button, a, div[role="button"]')].filter(
-      (el) => !el.closest('#xmarks-mount') && el.getBoundingClientRect().height > 8
-    );
-    const last = natives[natives.length - 1];
-    const lr = last?.getBoundingClientRect();
+    const search = findNativeSearchButton(row || col || document);
+
+    if (mount.parentElement !== document.documentElement) {
+      document.documentElement.appendChild(mount);
+    }
+    mount.classList.add('is-fixed');
+    mount.classList.remove('is-inline');
+    mount.style.top = '';
+    mount.style.left = '';
+    mount.style.right = '';
+    mount.hidden = false;
+
+    const btnH = 32;
+    const gap = 8;
+    const w = mount.offsetWidth || 160;
+    const cr = col?.getBoundingClientRect();
+
+    if (search) {
+      const sr = search.getBoundingClientRect();
+      const top = Math.round(sr.top + (sr.height - btnH) / 2);
+      let left = Math.round(sr.left - w - gap);
+      if (cr && left < cr.left + 8) left = Math.round(cr.left + 8);
+      // If we would overlap the title, sit just under the header row instead.
+      const hr = heading?.getBoundingClientRect();
+      if (hr && left < hr.right + 4) {
+        mount.style.top = `${Math.round((row || heading).getBoundingClientRect().bottom + 6)}px`;
+        mount.style.left = `${Math.round((cr ? cr.right : sr.right) - w - 12)}px`;
+        mount.style.right = 'auto';
+        return;
+      }
+      mount.style.right = 'auto';
+      mount.style.top = `${top}px`;
+      mount.style.left = `${left}px`;
+      return;
+    }
+
     const hr = heading?.getBoundingClientRect();
-    const topBox = lr || hr || cr;
+    const topBox = hr || cr;
     if (!topBox || topBox.width < 4) {
-      mount.hidden = false;
-      mount.classList.add('is-fixed');
-      mount.classList.remove('is-inline');
-      if (mount.parentElement !== document.documentElement) document.documentElement.appendChild(mount);
       mount.style.top = '12px';
       mount.style.right = '12px';
       mount.style.left = 'auto';
       return;
     }
-
-    mount.classList.add('is-fixed');
-    mount.classList.remove('is-inline');
-    if (mount.parentElement !== document.documentElement) document.documentElement.appendChild(mount);
-    const btnH = 32;
-    const top = topBox.top + (topBox.height - btnH) / 2;
-    const left = Math.round((lr ? lr.right : topBox.right) + 8);
-    mount.hidden = false;
+    const top = Math.round(topBox.top + (topBox.height - btnH) / 2);
+    const rightEdge = cr ? cr.right - 12 : topBox.right;
     mount.style.right = 'auto';
-    mount.style.top = `${Math.round(top)}px`;
-    mount.style.left = `${left}px`;
+    mount.style.top = `${top}px`;
+    mount.style.left = `${Math.round(rightEdge - w)}px`;
   }
 
   function placeHomeDock(mount) {

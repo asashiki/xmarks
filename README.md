@@ -27,10 +27,10 @@ X moved Bookmarks into **History** (历史). The left tab is bookmarks, the righ
 | `x.com/i/history/bookmarks/<folderId>` | **Only that folder** |
 | `x.com/i/bookmarks` (old URL) | Still works if X hasn't redirected you yet |
 
-A **Download** pill sits beside the title (does not push X’s layout).  
+A **Download** pill sits fixed beside the History search icon (native search stays usable).  
 Click → JSON / CSV → optional media → Download.
 
-**Hide** sits next to it (and on Home / other tweet timelines). Each item is optional and they stack:
+**Hide** sits next to it on History / Bookmarks. Each item is optional and they stack:
 
 | Hide | Removes |
 |------|---------|
@@ -42,9 +42,9 @@ Click → JSON / CSV → optional media → Download.
 
 Want only photos? Hide Quotes, Videos, GIFs, and Text. **Download follows Hide** — JSON / CSV / media still apply, but only to posts that are not hidden. The checks are remembered.
 
-On History the header search icon is hidden. Hide / Download sit in that header row.
+Hide / Download are `position:fixed` to the left of the native search control so they do not cover or displace it.
 
-Home and profile pages also use Hide. The feed request is filtered when possible; the visible list is filtered the same way as History so a refresh cannot leave Hide doing nothing. History / Download are unchanged.
+Hide on Home / profile timelines is currently off (`ENABLE_TIMELINE_HIDE_UI` in `content.js` / `lib/page-filter.js`) — flip that flag to restore. History / Download are unchanged.
 
 ## Privacy
 
