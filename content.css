@@ -1,5 +1,5 @@
 /* Xmarks — X-native chrome (light + dark)
-   Mount is position:fixed; never participates in X's header flex. */
+   History mount is position:fixed beside native search; never in X's header flex. */
 
 .xmarks-mount {
   display: flex;
@@ -26,10 +26,6 @@
 }
 
 .xmarks-btn[hidden] {
-  display: none !important;
-}
-
-[data-xmarks-hidden-search] {
   display: none !important;
 }
 
